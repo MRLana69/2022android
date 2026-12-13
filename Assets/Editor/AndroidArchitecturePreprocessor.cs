@@ -3,11 +3,17 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
-// Enforce a valid Android ABI before Unity Cloud Build validates Player Settings.
-// UBA invokes Unity's default Cloud Build entry point, so this callback is
-// used instead of relying on the separate GjBuild.Android method.
+// Apply the Android ABI as soon as the Editor loads the project.
+// Unity Cloud Build performs some Android validation before build callbacks,
+// so setting this only in OnPreprocessBuild can be too late.
+[InitializeOnLoad]
 public sealed class AndroidArchitecturePreprocessor : IPreprocessBuildWithReport
 {
+    static AndroidArchitecturePreprocessor()
+    {
+        ForceAndroidArchitecture("Editor initialization");
+    }
+
     public int callbackOrder => -10000;
 
     public void OnPreprocessBuild(BuildReport report)
@@ -15,11 +21,17 @@ public sealed class AndroidArchitecturePreprocessor : IPreprocessBuildWithReport
         if (report.summary.platform != BuildTarget.Android)
             return;
 
+        ForceAndroidArchitecture("pre-build callback");
+    }
+
+    private static void ForceAndroidArchitecture(string stage)
+    {
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
 
         Debug.Log(
-            "[AndroidArchitecturePreprocessor] Android target architectures forced to ARM64. " +
-            "Current value: " + PlayerSettings.Android.targetArchitectures
+            "[AndroidArchitecturePreprocessor] " + stage +
+            ": Android target architectures = " +
+            PlayerSettings.Android.targetArchitectures
         );
     }
 }
